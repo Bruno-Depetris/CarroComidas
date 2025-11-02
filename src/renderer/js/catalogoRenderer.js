@@ -460,26 +460,18 @@
         }
 
         destroy() {
-    console.log('Destruyendo ventasRenderer...');
-    
-    // Limpiar carrito
-    this.carrito = [];
-    this.productos = [];
-    
-    // Remover listeners
-    const finalizarBtn = document.getElementById('finalizarVentaBtn');
-    const limpiarBtn = document.getElementById('limpiar-carrito');
-    const buscarInput = document.getElementById('buscar-producto-venta');
-    
-    if (finalizarBtn) finalizarBtn.replaceWith(finalizarBtn.cloneNode(true));
-    if (limpiarBtn) limpiarBtn.replaceWith(limpiarBtn.cloneNode(true));
-    if (buscarInput) buscarInput.replaceWith(buscarInput.cloneNode(true));
-    
-    // Limpiar categorías
-    document.querySelectorAll('.categoria-btn').forEach(btn => {
-        btn.replaceWith(btn.cloneNode(true));
-    });
-}
+            console.log('Destruyendo catalogoRenderer...');
+            
+            // Limpiar datos
+            this.productos = [];
+            this.filtroCategoria = '';
+            
+            // Limpiar container principal
+            const container = document.getElementById('lista-productos');
+            if (container) {
+                container.innerHTML = '';
+            }
+        }
     }
 
     if (document.readyState === 'complete' || document.readyState === 'interactive') {

@@ -31,7 +31,8 @@ const createWindow = () => {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      sandbox: false
     }
   });
 
@@ -159,90 +160,99 @@ function registrarHandlersImpresion() {
 // Función de impresión de comanda
 // -------------------
 async function imprimirComanda(datosVenta) {
-  return new Promise((resolve, reject) => {
     try {
-      const device = new escpos.USB();
-      const printer = new escpos.Printer(device, {
-        encoding: 'GB18030',
-        width: 42
-      });
-
-      device.open((error) => {
-        if (error) {
-          console.error('Error abriendo dispositivo:', error);
-          reject({ success: false, error: error.message });
-          return;
-        }
-
-        const fecha = new Date(datosVenta.fecha).toLocaleString('es-AR');
-
-        printer
-          .hardware('init')
-          .font('a')
-          .align('ct')
-          .style('b')
-          .size(1, 1)
-          .text('COMANDA')
-          .text(`#${datosVenta.id}`)
-          .text('========================')
-          .align('lt')
-          .style('normal')
-          .size(0, 0)
-          .text(`Fecha: ${fecha}`)
-          .text(`Método: ${datosVenta.metodoPago.toUpperCase()}`)
-          .text('------------------------');
-
-        printer
-          .style('b')
-          .text('PRODUCTOS:')
-          .style('normal')
-          .text('------------------------');
-
-        datosVenta.productos.forEach(producto => {
-          let nombre = producto.nombre;
-          if (nombre.length > 24) {
-            nombre = nombre.substring(0, 21) + '...';
-          }
-
-          const subtotal = (producto.precioUnitario * producto.cantidad).toFixed(2);
-
-          printer
-            .text(nombre)
-            .text(`  ${producto.cantidad} x $${producto.precioUnitario.toFixed(2)}`)
-            .align('rt')
-            .text(`$${subtotal}`)
-            .align('lt')
-            .text(' ');
+        const response = await fetch('http://localhost:50000/print', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'text/plain'
+            },
+            body: datosVenta
         });
+        const resultado = await response.json();
+        console.log(resultado); // {status: "ok", message: "Impresión enviada correctamente"}
 
-        printer
-          .text('========================')
-          .style('b')
-          .align('ct')
-          .text(`TOTAL: $${datosVenta.total.toFixed(2)}`)
-          .style('normal')
-          .text(' ')
-          .text(' ')
-          .align('ct')
-          .text('¡Gracias por su compra!')
-          .text(' ')
-          .feed(2)
-          .cut()
-          .close((error) => {
-            if (error) {
-              console.error('Error cerrando impresora:', error);
-              reject({ success: false, error: error.message });
-            } else {
-              resolve({ success: true, message: 'Comanda impresa correctamente' });
-            }
-          });
-      });
+    //   const device = new escpos.USB();
+    //   const printer = new escpos.Printer(device, {
+    //     encoding: 'GB18030',
+    //     width: 42
+    //   });
+
+    //   device.open((error) => {
+    //     if (error) {
+    //       console.error('Error abriendo dispositivo:', error);
+    //       reject({ success: false, error: error.message });
+    //       return;
+    //     }
+
+    //     const fecha = new Date(datosVenta.fecha).toLocaleString('es-AR');
+
+    //     printer
+    //       .hardware('init')
+    //       .font('a')
+    //       .align('ct')
+    //       .style('b')
+    //       .size(1, 1)
+    //       .text('COMANDA')
+    //       .text(`#${datosVenta.id}`)
+    //       .text('========================')
+    //       .align('lt')
+    //       .style('normal')
+    //       .size(0, 0)
+    //       .text(`Fecha: ${fecha}`)
+    //       .text(`Método: ${datosVenta.metodoPago.toUpperCase()}`)
+    //       .text('------------------------');
+
+    //     printer
+    //       .style('b')
+    //       .text('PRODUCTOS:')
+    //       .style('normal')
+    //       .text('------------------------');
+
+    //     datosVenta.productos.forEach(producto => {
+    //       let nombre = producto.nombre;
+    //       if (nombre.length > 24) {
+    //         nombre = nombre.substring(0, 21) + '...';
+    //       }
+
+    //       const subtotal = (producto.precioUnitario * producto.cantidad).toFixed(2);
+
+    //       printer
+    //         .text(nombre)
+    //         .text(`  ${producto.cantidad} x $${producto.precioUnitario.toFixed(2)}`)
+    //         .align('rt')
+    //         .text(`$${subtotal}`)
+    //         .align('lt')
+    //         .text(' ');
+    //     });
+
+    //     printer
+    //       .text('========================')
+    //       .style('b')
+    //       .align('ct')
+    //       .text(`TOTAL: $${datosVenta.total.toFixed(2)}`)
+    //       .style('normal')
+    //       .text(' ')
+    //       .text(' ')
+    //       .align('ct')
+    //       .text('¡Gracias por su compra!')
+    //       .text(' ')
+    //       .feed(2)
+    //       .cut()
+    //       .close((error) => {
+    //         if (error) {
+    //           console.error('Error cerrando impresora:', error);
+    //           reject({ success: false, error: error.message });
+    //         } else {
+    //           resolve({ success: true, message: 'Comanda impresa correctamente' });
+    //         }
+    //       });
+        // });
+      
 
     } catch (error) {
-      console.error('Error en imprimirComanda:', error);
-      reject({ success: false, error: error.message });
+      console.error('Error al imprimir:', error);
     }
-  });
+  
 }
 // -------------------
 // Handlers de negocio

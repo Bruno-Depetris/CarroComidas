@@ -155,7 +155,17 @@
             if (existente) {
                 existente.cantidad++;
             } else {
-                this.carrito.push({ ...producto, cantidad: 1 });
+                // Crear objeto manualmente en lugar de usar spread operator
+                this.carrito.push({
+                    id: producto.id,
+                    nombre: producto.nombre,
+                    descripcion: producto.descripcion,
+                    precio: producto.precio,
+                    categoria: producto.categoria,
+                    disponible: producto.disponible,
+                    imagen: producto.imagen,
+                    cantidad: 1
+                });
             }
 
             const card = document.querySelector(`.producto-venta-card[data-id="${producto.id}"]`);
@@ -373,46 +383,53 @@
         const imprimirCheckbox = document.getElementById('checkbox-imprimir');
         
         
-        if (imprimirCheckbox && imprimirCheckbox.checked) {
-            try {
-                
-                const datosVentaTemporal = {
-                    ...datosVenta,
-                    id: Date.now() 
-                };
-                
-                const resultadoImpresion = await window.impresionAPI.imprimirComanda(datosVentaTemporal);
-                
-                if (!resultadoImpresion.success) {
-                    
-                    this.mostrarNotificacion('❌ Error al imprimir comanda. Venta no registrada.', 'error');
-                    
-                    // Revertir el estado del botón
-                    if (finalizarBtn) {
-                        finalizarBtn.disabled = false;
-                        finalizarBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg> Finalizar Venta`;
-                    }
-                    return; 
-                }
-                
-                this.mostrarNotificacion('✅ Comanda impresa correctamente', 'success');
-            } catch (errorImpresion) {
-                
-                console.error('Error en impresión:', errorImpresion);
-                this.mostrarNotificacion('❌ Error al imprimir comanda. Venta no registrada.', 'error');
-                
-                
-                if (finalizarBtn) {
-                    finalizarBtn.disabled = false;
-                    finalizarBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg> Finalizar Venta`;
-                }
-                return; 
-            }
+       if (imprimirCheckbox && imprimirCheckbox.checked) {
+    try {
+        // ← NUEVO: Formatear los datos de venta como ticket
+        const ticketTexto = this.generarTicketComanda(datosVenta);
+        
+        const response = await fetch('http://localhost:50000/print', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'text/plain'
+            },
+            body: ticketTexto  // ← Enviar texto formateado, no objeto
+        });
+        
+        if (!response.ok) {
+            throw new Error('Error en la respuesta del servidor');
         }
+        
+        const resultadoImpresion = await response.json();
+        
+        if (resultadoImpresion.status !== 'ok') {
+            this.mostrarNotificacion('❌ Error al imprimir comanda. Venta no registrada.', 'error');
+            
+            // Revertir el estado del botón
+            if (finalizarBtn) {
+                finalizarBtn.disabled = false;
+                finalizarBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg> Finalizar Venta`;
+            }
+            return; 
+        }
+        
+        this.mostrarNotificacion('✅ Comanda impresa correctamente', 'success');
+        
+    } catch (errorImpresion) {
+        console.error('Error en impresión:', errorImpresion);
+        this.mostrarNotificacion('❌ Error al imprimir comanda. Venta no registrada.', 'error');
+        
+        if (finalizarBtn) {
+            finalizarBtn.disabled = false;
+            finalizarBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg> Finalizar Venta`;
+        }
+        return; 
+    }
+}
         
         
         const resultado = await window.ventasAPI.registrarVenta(datosVenta);
@@ -445,7 +462,52 @@
         }
     }
 }
+        generarTicketComanda(datosVenta) {
+    const ahora = new Date();
+    const fecha = ahora.toLocaleDateString('es-AR');
+    const hora = ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    
 
+    let ticket = '================================\n';
+    ticket += '      GRACIAS POR TU COMPRA   \n';
+    ticket += '================================\n';
+    ticket += `${fecha} ${hora}\n`;
+    let total = 0;
+    if (datosVenta.productos && Array.isArray(datosVenta.productos)) {
+        datosVenta.productos.forEach(item => {
+            const cantidad = item.cantidad || 1;
+            const nombre = (item.nombre || 'Producto').substring(0, 20);
+            const precio = (item.precio || 0).toFixed(2);
+            
+            ticket += `${cantidad}x ${nombre}\n`;
+            ticket += `${' '.repeat(28)}$${precio}\n`;
+            
+            if (item.notas) {
+                ticket += `  * ${item.notas}\n`;
+            }
+            
+            total += (item.precio || 0) * cantidad;
+        });
+    }
+    
+    ticket += '--------------------------------\n';
+    ticket += `TOTAL:${' '.repeat(18)}$${total.toFixed(2)}\n`;
+    ticket += '================================\n';
+    
+    if (datosVenta.metodoPago) {
+        ticket += `Pago: ${datosVenta.metodoPago}\n`;
+    }
+    
+    if (datosVenta.observaciones) {
+        ticket += '\n' + datosVenta.observaciones + '\n';
+    }
+    
+    ticket += '================================\n';
+    ticket += `#${datosVenta.id || Date.now()}\n`;
+    ticket += '================================\n\n\n';
+    
+    return ticket;
+}
         obtenerFechaLocal() {
             const now = new Date();
             const timezoneOffset = now.getTimezoneOffset() * 60000; 
@@ -456,17 +518,13 @@
 
         async imprimirComanda(datosVenta) {
             try {
-                const resultado = await window.impresionAPI.imprimirComanda(datosVenta);
-                
-                if (resultado.success) {
-                    this.mostrarNotificacion('✅ Comanda impresa correctamente', 'success');
-                } else {
-                    console.error('Error en impresión:', resultado.error);
-                    this.mostrarNotificacion('❌ Error al imprimir: ' + resultado.error, 'error');
-                    
-                    // Fallback a impresión HTML si la impresora ESC/POS falla
-                    this.imprimirComandaHTML(datosVenta);
-                }
+                const response = await fetch('http://localhost:50000/print', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'text/plain'
+                },
+                body: datosVenta
+        });
             } catch (error) {
                 console.error('Error en impresión:', error);
                 this.mostrarNotificacion('❌ Error al imprimir comanda', 'error');
